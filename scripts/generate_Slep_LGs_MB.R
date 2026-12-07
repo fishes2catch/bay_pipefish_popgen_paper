@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 
 # Generate Slep_LGs_MB.txt — chromosome coordinate offset table
-# Currey et al. — Ichthyology and Herpetology
+# Currey et al. — Ichthyology & Herpetology
 #
 # Creates the linkage group coordinate file used in Section 1 of
 # bay_pipefish_popgen_analysis.qmd to convert chromosome-specific bp

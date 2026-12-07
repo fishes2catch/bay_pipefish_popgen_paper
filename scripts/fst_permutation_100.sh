@@ -12,11 +12,20 @@
 
 ml stacks/2.68
 
-# FULL TEST - 100 permutations
+# FST permutation test - 100 permutations
+# Currey et al. — Ichthyology & Herpetology
+#
+# Individuals are randomly reassigned to the two sampling locations while
+# preserving sample sizes, and genome-wide FST is recalculated with the same
+# populations parameters and chromosome 1-22 whitelist as the observed
+# two-population run.
+# P-value: p = (r + 1) / (n + 1), where r is the number of permuted FST
+# values >= the observed value and n is the number of permutations.
 NPERMS=100
 WORKING_DIR=$(pwd)
 STACKS_DIR="$WORKING_DIR"
 ORIGINAL_POPMAP="$WORKING_DIR/250630_separate_filtered_popmap.txt"
+WHITELIST="$WORKING_DIR/plink_working/wl_chr1-22"
 OUTPUT_DIR="$WORKING_DIR/fst_permutation_100"
 
 # Use the observed Fst
@@ -44,7 +53,7 @@ for i in $(seq 1 $NPERMS); do
     paste sample_names.txt shuffled_populations.txt > permuted_popmap_$i.txt
     
     # Run populations
-    populations -P $STACKS_DIR -M ./permuted_popmap_$i.txt --hwe -r 0.8 -R 0.8 --min-maf 0.05 --max-obs-het 0.7 --fstats -t 4 > populations_output.log 2>&1
+    populations -P $STACKS_DIR -M ./permuted_popmap_$i.txt --whitelist $WHITELIST -r 0.8 -R 0.8 --min-maf 0.05 --write-single-snp --fstats -t 4 > populations_output.log 2>&1
     
     # Extract Fst
     if grep -q "mean Fst:" populations_output.log; then
@@ -75,7 +84,7 @@ echo "=========================================="
 
 SIGNIFICANT_PERMS=$(awk -v obs="$OBSERVED_FST" '$1 != "NA" && $1 >= obs {count++} END {print count+0}' permuted_fst_values.txt)
 TOTAL_VALID=$(awk '$1 != "NA" {count++} END {print count+0}' permuted_fst_values.txt)
-P_VALUE=$(awk -v sig="$SIGNIFICANT_PERMS" -v total="$TOTAL_VALID" 'BEGIN {if(total>0) printf "%.6f", sig/total; else print "NA"}')
+P_VALUE=$(awk -v sig="$SIGNIFICANT_PERMS" -v total="$TOTAL_VALID" 'BEGIN {if(total>0) printf "%.6f", (sig+1)/(total+1); else print "NA"}')
 
 echo "Observed Fst: $OBSERVED_FST"
 echo "Number of permutations: $NPERMS"
@@ -93,7 +102,7 @@ Valid permutations: $TOTAL_VALID
 Permuted Fst >= observed: $SIGNIFICANT_PERMS
 P-value: $P_VALUE
 Test date: $(date)
-Parameters: --hwe -r 0.8 -R 0.8 --min-maf 0.05 --max-obs-het 0.7 --fstats
+Parameters: --whitelist wl_chr1-22 -r 0.8 -R 0.8 --min-maf 0.05 --write-single-snp --fstats
 
 Statistical Interpretation:
 $(if (( $(echo "$P_VALUE < 0.05" | bc -l) )); then echo "SIGNIFICANT: Populations are genetically differentiated"; else echo "NOT SIGNIFICANT: No evidence of population structure"; fi)

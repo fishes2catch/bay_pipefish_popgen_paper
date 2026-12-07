@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Build GSNAP genome index for bay pipefish (Syngnathus leptorhynchus)
-# Currey et al. — Ichthyology and Herpetology
+# Currey et al. — Ichthyology & Herpetology
 #
 # Builds the GSNAP alignment index from the S. leptorhynchus reference genome.
 # The genome file (Slep.hic.p_ctg.FINAL.fa) corresponds to NCBI GenBank

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Generate chromosome whitelist and rename scaffolds in PLINK map
-# Currey et al. — Ichthyology and Herpetology
+# Currey et al. — Ichthyology & Herpetology
 #
 # Two-step pipeline run after the initial Stacks populations run
 # (see Stacks_250210.sh):

@@ -1,11 +1,16 @@
 #!/bin/bash
 
 # GSNAP alignment of RAD-seq reads to Syngnathus leptorhynchus reference genome
-# Currey et al. — Ichthyology and Herpetology
+# Currey et al. — Ichthyology & Herpetology
 #
-# Aligns demultiplexed RAD-seq reads for all 142 individuals to the S. leptorhynchus
+# Aligns demultiplexed RAD-seq reads for all 116 individuals to the S. leptorhynchus
 # reference genome (GCA_054491065.1, index: Slep_gsnap_genome).
 # Produces sorted BAM files for input to Stacks ref_map.pl.
+#
+# Alignment settings (Methods: RAD library construction and genotyping):
+#   -m 5   up to five nucleotide mismatches
+#   -i 2   gap lengths of two nucleotides
+#   -n 1   only reads with unique alignments retained
 #
 # Prerequisites:
 #   - GSNAP index built with GSNAP_build.sh
@@ -70,7 +75,7 @@ for sample in ${samples}; do
         --quiet-if-excessive \
         --split-output=${ALIGN_DIR}${sample} \
         -A sam \
-        -m 2 \
+        -m 5 \
         -i 2 \
         -d ${GENOME_NAME} \
         -D ${GENOME_DB} \

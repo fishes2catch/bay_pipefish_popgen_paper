@@ -13,7 +13,7 @@
 ##########                         ##########
 
 ## 1. How many populations are you assuming? [Integers]
-maxpops = 4
+maxpops = 2
 
 ## 2. How many burnin you wish to do before collecting data [Integers]
 burnin = 100000
@@ -29,10 +29,10 @@ dataset = "populations.structure"
 kruns =5
 
 ## 6. Number of individuals [Integers]
-numind = 106
+numind = 80
 
 ## 7. Number of loci [Integers]
-numloci = 6923
+numloci = 6074
 
 ## 8. What is the ploidy [Integers 1 through n]
 ploidy = 2

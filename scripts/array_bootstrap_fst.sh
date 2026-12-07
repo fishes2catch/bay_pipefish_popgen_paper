@@ -14,6 +14,10 @@
 ml stacks/2.68
 
 # ARRAY JOB BOOTSTRAP FST ANALYSIS
+# Currey et al. — Ichthyology & Herpetology
+# Each replicate samples 1,000 loci with replacement from the 6,074-SNP
+# dataset and recalculates genome-wide FST with the same populations
+# parameters as the observed two-population run.
 # Each array job runs a subset of bootstrap iterations in parallel
 # 50 jobs × 20 iterations each = 1000 total iterations
 
@@ -22,7 +26,10 @@ N_LOCI=1000                        # Number of loci to sample in each bootstrap
 WORKING_DIR=$(pwd)
 STACKS_DIR="$WORKING_DIR"
 POPMAP_FILE="$WORKING_DIR/250630_separate_filtered_popmap.txt"
-ORIGINAL_WHITELIST="$WORKING_DIR/plink_working/wl_chr1-22"
+# Locus IDs of the 6,074 SNPs retained in the two-population run. Build with:
+#   cut -f2 Populations_separate_250630/populations.plink.map \
+#     | sed -r 's/^([0-9]+)_([0-9]+)/\1/' | sort -n | uniq > plink_working/wl_6074snps
+ORIGINAL_WHITELIST="$WORKING_DIR/plink_working/wl_6074snps"
 OUTPUT_DIR="$WORKING_DIR/fst_bootstrap_array"
 
 # Population names for Fst calculation
@@ -30,7 +37,7 @@ POP1="1"                           # First population
 POP2="2"                           # Second population
 
 # Additional populations parameters
-POPULATIONS_PARAMS="-r 0.8 -R 0.8 --min-maf 0.05 --max-obs-het 0.7 --write-single-snp --hwe --fstats -t 8"
+POPULATIONS_PARAMS="-r 0.8 -R 0.8 --min-maf 0.05 --write-single-snp --fstats -t 8"
 
 # Calculate iteration range for this array job
 START_ITER=$(( (SLURM_ARRAY_TASK_ID - 1) * ITERATIONS_PER_JOB + 1 ))
@@ -105,8 +112,8 @@ for i in $(seq $START_ITER $END_ITER); do
     current_whitelist="${OUTPUT_DIR}/whitelists/whitelist_${i}.txt"
     current_output="${OUTPUT_DIR}/populations_runs/run_${i}"
     
-    # Randomly sample N_LOCI from the original whitelist
-    shuf -n $N_LOCI "$ORIGINAL_WHITELIST" > "$current_whitelist"
+    # Randomly sample N_LOCI with replacement from the original whitelist
+    shuf -r -n $N_LOCI "$ORIGINAL_WHITELIST" > "$current_whitelist"
     
     # Create output directory for this run
     mkdir -p "$current_output"
@@ -184,6 +191,6 @@ if [[ $CURRENT_ARRAY_FILES -eq $EXPECTED_ARRAY_FILES ]]; then
     echo "🎉 ALL ARRAY JOBS APPEAR TO BE COMPLETE!"
     echo ""
     echo "Next step: Combine results"
-    echo "Run: bash combine_array_results.sh"
+    echo "Run: bash combine_script_clear.sh"
     echo ""
 fi

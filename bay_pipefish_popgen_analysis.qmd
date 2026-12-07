@@ -40,7 +40,7 @@ This document contains the complete reproducible analysis pipeline for:
 **Currey MC, Woods MA, Goyal V, Bassham S, Healey HM, and Cresko WA.
 Genome-wide Analysis Reveals High Genomic Diversity and Panmixia in Bay
 Pipefish (*Syngnathus leptorhynchus*) from Coos Bay, Oregon.
-*Ichthyology and Herpetology*.**
+*Ichthyology & Herpetology*.**
 
 The document is organized into two major parts:
 
@@ -66,7 +66,8 @@ The following R packages are required:
 ``` r
 install.packages(c("data.table", "ggplot2", "dplyr", "tidyverse",
                    "pheatmap", "ppcor", "scales", "gridExtra",
-                   "grid", "patchwork", "qqman", "knitr", "DT"))
+                   "grid", "patchwork", "Hmisc", "knitr", "DT",
+                   "conflicted"))
 
 if (!requireNamespace("BiocManager", quietly = TRUE))
   install.packages("BiocManager")
@@ -77,11 +78,9 @@ The following external software must be installed separately:
 
 | Software | Version | URL |
 |----|----|----|
-| PLINK | v1.9 | https://www.cog-genomics.org/plink/ |
 | PLINK2 | v2.0 | https://www.cog-genomics.org/plink/2.0/ |
 | Stacks | v2.68 | https://catchenlab.life.illinois.edu/stacks/ |
 | GSNAP | 2024-05-07 | http://research-pub.gene.com/gmap/ |
-| Beagle | v5.4 | http://faculty.washington.edu/browning/beagle/beagle.html |
 | STRUCTURE | v2.3.4 | https://web.stanford.edu/group/pritchardlab/structure.html |
 | CLUMPAK | — | http://clumpak.tau.ac.il/ |
 | NeEstimator | v2 | https://www.montana.edu/kalinowski/Software/NeEstimator.htm |
@@ -261,40 +260,41 @@ plink2 \
 # These files are used in Sections 10 and 11 (Ne estimation and NeEstimator)
 ```
 
-## 0.4 Beagle Phasing and Genome-wide LD Calculation
+## 0.4 Genome-wide LD Calculation
 
-> **Important:** Beagle phasing and genome-wide LD calculation also use
+> **Important:** Genome-wide LD calculation also uses
 > the **combined single-population VCF**
 > (`populations_combined.snps.vcf`), consistent with the
 > single-population assumption required for LD analysis.
 
-```{bash beagle-plink-ld}
+```{bash plink-ld}
 #| eval: false
 
 # Input: populations_combined.snps.vcf
 # (from Stacks populations combined single-population run — see Section 0.1 Step 5)
 
-# Step 1: Phase reads with Beagle v5.4
-java -jar beagle.06Aug24.a91.jar \
-  gt=input/populations_combined.snps.vcf \
-  out=input/Slep.phased
-
-# Step 2: Sort chromosomes sequentially
+# Step 1: Sort chromosomes sequentially
 # Remove "HiC_scaffold_" prefix from chromosome names if needed, then:
-grep -v "^#" input/Slep.phased.vcf | \
-  sort -k1,1V -k2,2g >> input/Slep.phased.sorted.vcf
+grep "^#" input/populations_combined.snps.vcf > input/Slep.sorted.vcf
+grep -v "^#" input/populations_combined.snps.vcf | \
+  sort -k1,1V -k2,2g >> input/Slep.sorted.vcf
 
-# Step 3: Convert to PLINK2 binary format
+# Step 2: Convert to PLINK2 binary format
 plink2 \
-  --vcf input/Slep.phased.sorted.vcf \
+  --vcf input/Slep.sorted.vcf \
   --out input/binary_fileset
 
-# Step 4: Calculate genome-wide LD
+# Step 3: Calculate genome-wide LD
+# --thin 0.5 keeps a random half of the SNPs (3,196 of 6,302 in the run behind
+# Figure 5 and Supplemental Figure 5). The seed is the one logged for that run;
+# PLINK2 may still draw a different subset on another machine or thread count.
 plink2 \
   --pfile input/binary_fileset \
   --r2-phased cols=+dprimeabs \
   --inter-chr \
   --ld-window-r2 0 \
+  --thin 0.5 \
+  --seed 1751404675 \
   --out input/Slep_full_LD
 
 # Output: input/Slep_full_LD.vcor
@@ -392,7 +392,7 @@ Methods section of Currey et al. for full details.
 #              Tab-delimited with columns:
 #              Individual, Population, PCA_axis_1, PCA_axis_2, ...
 #
-# Place this file at input/240829_Slep_geno_PCA.txt before running Section 2.
+# Place this file at input/250630_genetic_pca.txt before running Section 2.
 ```
 
 ## 0.8 STRUCTURE and CLUMPAK
@@ -714,7 +714,8 @@ cat("Supplementary Figure 3 saved to output/\n")
 # Section 5: Kinship Analysis
 
 Pairwise kinship was estimated using four methods in SNPRelate v1.38.1.
-LD pruning was applied prior to analysis (10 kb window, r² \< 0.2). The
+Only biallelic SNPs with ≤25% missing data were retained, and LD pruning
+was applied prior to analysis (10 kb sliding window, r² \< 0.2). The
 Method of Moments (MoM) is the primary method reported in the
 manuscript.
 
@@ -729,7 +730,11 @@ snpgdsVCF2GDS(vcf.fn  = vcf_file,
 
 genofile  <- snpgdsOpen(gds_file)
 set.seed(100)
-snpset    <- snpgdsLDpruning(genofile, ld.threshold = 0.2, verbose = FALSE)
+snpset    <- snpgdsLDpruning(genofile,
+                             ld.threshold = 0.2,
+                             slide.max.bp = 10000,
+                             missing.rate = 0.25,
+                             verbose = FALSE)
 snpset.id <- unlist(snpset)
 cat("SNPs after LD pruning:", length(snpset.id), "\n")
 
@@ -867,7 +872,7 @@ cat("Supplementary Figure 4 saved to output/\n")
 
 # Section 7: Genome-wide LD Heatmap (Figure 5)
 
-Genome-wide LD was calculated using PLINK2 on Beagle-phased data
+Genome-wide LD was calculated using PLINK2
 (Sections 0.3 and 0.4). Data aggregated into 1 Mb bins. Panel A uses
 maximum aggregation for r²; Panel B uses mean aggregation for D'.
 

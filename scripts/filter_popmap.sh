@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Filter population map to remove low-quality individuals
-# Currey et al. — Ichthyology and Herpetology
+# Currey et al. — Ichthyology & Herpetology
 #
 # Removes individuals that failed VCFtools quality filtering from the
 # population map used in downstream Stacks populations runs.
@@ -12,21 +12,20 @@
 #   - Combined moderate missing data (>10%) and heterozygosity deviation
 #     (F < -0.05 or F > 0.20)
 #
-# Two-step filtering:
-#   Step 1 (this script): 26 individuals removed by VCFtools criteria
-#   Step 2 (Stacks):      10 additional individuals removed internally
-#                         by Stacks populations via -r 0.8 and -R 0.8
-#                         coverage thresholds
-#   Total removed:        36 individuals (14 Causeway, 22 Valino Island)
-#   Final retained:       80 individuals (36 Causeway + 44 Valino Island)
+# Individuals removed by these criteria: 36 of 116
+#   (14 Causeway, 22 Valino Island)
+# Final retained: 80 individuals (36 Causeway + 44 Valino Island)
 #
-# Input:  250630_together_popmap.txt        (106 individuals passing alignment)
-# Output: 250630_separate_filtered_popmap.txt  (90 individuals, used in Stacks run)
+# The input population map lists 106 individuals: 10 of the 36 had already
+# been excluded when it was made. This script removes the remaining 26.
+#
+# Input:  250630_together_popmap.txt           (106 individuals)
+# Output: 250630_separate_filtered_popmap.txt  (80 individuals, used in Stacks runs)
 #
 # See Section 0.1 of bay_pipefish_popgen_analysis.qmd and Methods (RAD library
 # construction and genotyping) for full filtering details.
 
-# Samples removed based on VCFtools quality filtering (Step 1 — 26 individuals)
+# Samples removed based on VCFtools quality filtering (26 individuals)
 cat > samples_to_remove.txt << EOF
 3899.0008
 3899.0019
@@ -69,9 +68,7 @@ echo "Individuals before filtering: ${BEFORE}"
 echo "Individuals after filtering:  ${AFTER}"
 echo "Individuals removed:          ${REMOVED}"
 echo ""
-echo "Note: Stacks populations (-r 0.8 -R 0.8) will remove an additional"
-echo "10 individuals based on locus coverage thresholds, yielding the"
-echo "final 80 individuals (36 Causeway + 44 Valino Island) used in analysis."
+echo "Expected after filtering: 80 individuals (36 Causeway + 44 Valino Island)."
 
 # Clean up
 rm -f samples_to_remove.txt

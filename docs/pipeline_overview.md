@@ -1,7 +1,7 @@
 # Analysis Pipeline Overview
 
 ## Bay Pipefish Population Genomics — Coos Bay, Oregon
-### Currey et al. — *Ichthyology and Herpetology*
+### Currey et al. — *Ichthyology & Herpetology*
 
 ---
 
@@ -58,8 +58,8 @@ sbatch scripts/GSNAP_align.sh
 **Output:**
 - `GSNAP/*.bam` — sorted BAM files for all 116 individuals
 
-**Notes:** Only uniquely mapping reads are retained (`-n 1`). Up to 2
-nucleotide mismatches and gap lengths of 2 allowed (`-m 2 -i 2`).
+**Notes:** Only uniquely mapping reads are retained (`-n 1`). Up to 5
+nucleotide mismatches and gap lengths of 2 allowed (`-m 5 -i 2`).
 
 ---
 
@@ -68,7 +68,7 @@ nucleotide mismatches and gap lengths of 2 allowed (`-m 2 -i 2`).
 **Script:** `scripts/filter_popmap.sh`
 
 **Input:**
-- `250630_together_popmap.txt` — unfiltered population map (106 individuals)
+- `250630_together_popmap.txt` — population map before this step (106 individuals)
 
 **Run:**
 ```bash
@@ -76,12 +76,13 @@ bash scripts/filter_popmap.sh
 ```
 
 **Output:**
-- `250630_separate_filtered_popmap.txt` — filtered population map (90 individuals)
+- `250630_separate_filtered_popmap.txt` — filtered population map (80 individuals)
 
-**Notes:** Removes 26 individuals that failed VCFtools quality criteria
-(missing data, heterozygosity, inbreeding thresholds). An additional 10
-individuals are removed by Stacks in Step 3 via `-r 0.8 -R 0.8`, yielding
-the final 80 individuals (36 Causeway + 44 Valino Island).
+**Notes:** In total, 36 of the 116 sequenced individuals failed the VCFtools
+quality criteria (missing data, heterozygosity, inbreeding thresholds): 14
+from Causeway and 22 from Valino Island. Ten had already been excluded from
+the input population map; this step removes the remaining 26, leaving the
+final 80 individuals (36 Causeway + 44 Valino Island).
 
 ---
 
@@ -95,7 +96,7 @@ the final 80 individuals (36 Causeway + 44 Valino Island).
 
 **Run:**
 ```bash
-sbatch scripts/Stacks_250210.sh
+sbatch scripts/Stacks_250210.sh initial
 ```
 
 **Output:**
@@ -131,7 +132,7 @@ the PLINK map file for downstream PLINK compatibility.
 
 ### Step 5: Two-population Stacks run (separate)
 
-**Script:** `scripts/Stacks_250210.sh` (re-run with whitelist and separate popmap)
+**Script:** `scripts/Stacks_250210.sh` (`separate` mode: whitelist and two-population popmap)
 
 **Input:**
 - Stacks catalog
@@ -140,7 +141,7 @@ the PLINK map file for downstream PLINK compatibility.
 
 **Run:**
 ```bash
-sbatch scripts/Stacks_250210.sh
+sbatch scripts/Stacks_250210.sh separate
 ```
 
 **Output:**
@@ -172,7 +173,8 @@ sbatch scripts/fst_permutation_100.sh
 - `fst_permutation_100/permuted_fst_values.txt` — 100 permuted FST values
 
 **Notes:** Run after Step 5 confirms the observed FST. Individuals randomly
-reassigned to populations while preserving sample sizes. Runtime: ~12 hours.
+reassigned to populations while preserving sample sizes; populations
+parameters and whitelist are the same as in Step 5. Runtime: ~12 hours.
 
 ---
 
@@ -184,7 +186,8 @@ reassigned to populations while preserving sample sizes. Runtime: ~12 hours.
 **Input:**
 - Stacks catalog
 - `250630_separate_filtered_popmap.txt`
-- `plink_working/wl_chr1-22`
+- `plink_working/wl_6074snps` — locus IDs of the 6,074 SNPs from Step 5
+  (see the comment at the top of `array_bootstrap_fst.sh`)
 
 **Run:**
 ```bash
@@ -201,13 +204,13 @@ bash scripts/combine_script_clear.sh
 - `fst_bootstrap_array/fst_bootstrap_values_combined.txt` — 1,000 bootstrap FST values
 
 **Notes:** 50 SLURM array jobs × 20 iterations each = 1,000 total replicates.
-Runtime: ~2 hours.
+Each replicate samples 1,000 loci with replacement. Runtime: ~2 hours.
 
 ---
 
 ### Step 8: Combined single-population Stacks run (together)
 
-**Script:** `scripts/Stacks_250210.sh` (re-run with combined popmap)
+**Script:** `scripts/Stacks_250210.sh` (`combined` mode: single-population popmap)
 
 **Input:**
 - Stacks catalog
@@ -216,7 +219,7 @@ Runtime: ~2 hours.
 
 **Run:**
 ```bash
-sbatch scripts/Stacks_250210.sh
+sbatch scripts/Stacks_250210.sh combined
 ```
 
 **Output:**
@@ -236,8 +239,8 @@ population.
 
 **Input:** `Populations_separate_250630/populations.structure`
 
-Run PCA using covariance method in Genodive v3.04. See
-`docs/genodive_settings.md` for full parameter details.
+Run PCA using covariance method in Genodive v3.04. See Section 0.7 of the
+QMD for settings.
 
 **Output:** `250630_genetic_pca.txt` → place in `input/`
 
@@ -249,7 +252,8 @@ Run PCA using covariance method in Genodive v3.04. See
 
 **Input:** `Populations_separate_250630/populations.structure`
 
-See `docs/structure_parameters.md` for full parameter details.
+Five runs each for K = 1 and K = 2, with 100,000 burn-in steps and 100,000
+MCMC replicates. See `docs/structure_parameters.md` for full parameter details.
 Note: requires Python 2 and was run on the University of Oregon
 Genome computing cluster (now decommissioned).
 
@@ -260,7 +264,7 @@ Genome computing cluster (now decommissioned).
 ### Step 11: NeEstimator
 
 Run NeEstimator v2 on the GenePop file generated in QMD Section 11.
-See `docs/neestimator_settings.md` for settings.
+See Section 0.9 of the QMD for settings.
 
 ---
 
@@ -277,7 +281,7 @@ Before rendering, place the following files in `input/`:
 | `populations.structure` | Step 5 (two-pop run) | 0.7, 0.8 |
 | `populations_combined.snps.vcf` | Step 8 (combined run) | 0.3, 0.4 |
 | `populations_pruned.bed/.bim/.fam` | QMD Section 0.3 (PLINK2) | 10, 11 |
-| `Slep_full_LD.vcor` | QMD Section 0.4 (Beagle + PLINK2) | 7, 8, 9 |
+| `Slep_full_LD.vcor` | QMD Section 0.4 (PLINK2) | 7, 8, 9 |
 | `Slep_LGs_MB.txt` | `scripts/generate_Slep_LGs_MB.R` | 1 |
 | `permuted_fst_values.txt` | Step 6 | 3 |
 | `fst_bootstrap_values_combined.txt` | Step 7 | 4 |
@@ -309,7 +313,6 @@ All figures and tables will be written to `output/`.
 | Stacks | v2.68 | HPC | Genotyping, FST |
 | samtools | v1.19 | HPC | BAM processing |
 | PLINK2 | v2.0 | HPC/Local | LD pruning, Ne prep |
-| Beagle | v5.4 | HPC | Haplotype phasing |
 | Genodive | v3.04 | GUI | PCA |
 | STRUCTURE | v2.3.4 | GUI | Clustering |
 | CLUMPAK | — | GUI | STRUCTURE visualization |

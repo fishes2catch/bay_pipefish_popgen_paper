@@ -5,7 +5,7 @@ title: "Bay Pipefish Population Genomics"
 abstract: >
   Analysis code supporting: Currey et al. Genome-wide Analysis Reveals High
   Genomic Diversity and Panmixia in Bay Pipefish (Syngnathus leptorhynchus)
-  from Coos Bay, Oregon. Ichthyology and Herpetology.
+  from Coos Bay, Oregon. Ichthyology & Herpetology.
 authors:
   - family-names: Currey
     given-names: Mark C.
@@ -27,7 +27,7 @@ authors:
     given-names: William A.
     affiliation: "Institute of Ecology and Evolution, University of Oregon"
     email: cresko@uoregon.edu
-repository-code: "https://github.com/fishes2catch/bay_pipefish_popgen_paper"
+repository-code: "https://github.com/CreskoLab/bay_pipefish_popgen_paper"
 license: MIT
 version: "1.0.0"
 date-released: "2026-01-01"
@@ -57,6 +57,6 @@ preferred-citation:
       given-names: Hope M.
     - family-names: Cresko
       given-names: William A.
-  journal: "Ichthyology and Herpetology"
-  year: 2026
+  journal: "Ichthyology & Herpetology"
+  year: 2027
   doi: "XXXXXXX"

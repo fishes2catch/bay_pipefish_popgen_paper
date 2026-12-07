@@ -12,26 +12,26 @@ echo "Expected runtime: 1-2 hours"
 echo ""
 
 # Check if required files exist
-if [[ ! -f "fst_bootstrap_array.sh" ]]; then
-    echo "ERROR: fst_bootstrap_array.sh not found!"
+if [[ ! -f "array_bootstrap_fst.sh" ]]; then
+    echo "ERROR: array_bootstrap_fst.sh not found!"
     echo "Make sure the array job script is in the current directory."
     exit 1
 fi
 
-if [[ ! -f "combine_array_results.sh" ]]; then
-    echo "ERROR: combine_array_results.sh not found!"
+if [[ ! -f "combine_script_clear.sh" ]]; then
+    echo "ERROR: combine_script_clear.sh not found!"
     echo "Make sure the combine script is in the current directory."
     exit 1
 fi
 
-if [[ ! -f "plink_working/wl_chr1-22" ]]; then
-    echo "ERROR: Whitelist file not found: plink_working/wl_chr1-22"
+if [[ ! -f "plink_working/wl_6074snps" ]]; then
+    echo "ERROR: Whitelist file not found: plink_working/wl_6074snps"
     echo "Make sure your whitelist file exists."
     exit 1
 fi
 
-if [[ ! -f "240418_Lepto_popmap_reduced_reduced.txt" ]]; then
-    echo "ERROR: Popmap file not found: 240418_Lepto_popmap_reduced_reduced.txt"
+if [[ ! -f "250630_separate_filtered_popmap.txt" ]]; then
+    echo "ERROR: Popmap file not found: 250630_separate_filtered_popmap.txt"
     echo "Make sure your popmap file exists."
     exit 1
 fi
@@ -40,11 +40,11 @@ echo "All required files found ✓"
 echo ""
 
 # Make scripts executable
-chmod +x fst_bootstrap_array.sh
-chmod +x combine_array_results.sh
+chmod +x array_bootstrap_fst.sh
+chmod +x combine_script_clear.sh
 
 echo "Submitting array job..."
-JOB_ID=$(sbatch fst_bootstrap_array.sh | grep -o '[0-9]\+')
+JOB_ID=$(sbatch array_bootstrap_fst.sh | grep -o '[0-9]\+')
 
 if [[ -n "$JOB_ID" ]]; then
     echo "✓ Array job submitted successfully!"
@@ -58,7 +58,7 @@ if [[ -n "$JOB_ID" ]]; then
     echo "  ls fst_bootstrap_array-${JOB_ID}_*.out"
     echo ""
     echo "When all jobs complete, run:"
-    echo "  bash combine_array_results.sh"
+    echo "  bash combine_script_clear.sh"
     echo ""
     echo "========================================="
     echo "Job submission complete!"
