@@ -1208,97 +1208,95 @@ write.csv(fine_scale_decay, "output/LD_background_decay.csv",
 
 # Section 9: Chromosome 1 Elevated LD Region Analysis
 
-Regions of elevated LD on chromosome 1 were identified using sliding 1
-Mb windows (minimum 10 SNP pairs per window). Thresholds = mean + 2SD of
-non-chromosome-1 windows.
+Regions of elevated LD on chromosome 1 were identified using 1 Mb
+windows. The analysis uses the intra-chromosomal SNP pairs within 5 Mb
+from Section 8 (`intra_data`). Each pair is assigned to the window
+containing its first SNP, and windows with fewer than 10 SNP pairs are
+dropped. Thresholds are the genome-wide mean plus two standard
+deviations of r² and D', calculated from all other chromosomes. Windows
+exceeding either threshold are considered elevated, and the elevated
+region runs from the first to the last elevated window. The manuscript
+reports a region at approximately 4 to 7 Mb containing 1,176 SNP pairs
+(mean r² 0.075 vs 0.012 genome-wide; mean D' 0.550 vs 0.309).
 
 ```{r chr1-ld-windows}
 #| label: fig-chr1-ld
-#| fig-cap: "Chromosome 1 sliding window LD analysis (1 Mb windows). Dashed lines = genome-wide thresholds (mean + 2SD, excluding Chr 1). Shaded region = contiguous elevated windows consistent with reduced recombination."
+#| fig-cap: "Chromosome 1 window LD analysis (1 Mb windows). Dashed lines = genome-wide thresholds (mean + 2SD, excluding Chr 1). Shaded region = elevated windows consistent with reduced recombination."
 
-window_size <- 1000000
+lg1_data <- intra_data %>%
+  filter(CHROM_A == 1) %>%
+  arrange(POS_A, POS_B)
 
-calculate_window_ld <- function(chrom_data, chrom_name, window_size) {
-  all_pos       <- sort(unique(c(chrom_data$POS_A, chrom_data$POS_B)))
-  max_pos       <- max(all_pos)
-  window_starts <- seq(0, max_pos, by = window_size)
-  results       <- data.frame()
-  for (ws in window_starts) {
-    we <- ws + window_size
-    window_pairs <- chrom_data[
-      chrom_data$POS_A >= ws & chrom_data$POS_A < we &
-      chrom_data$POS_B >= ws & chrom_data$POS_B < we, ]
-    if (nrow(window_pairs) >= 10) {
-      results <- rbind(results, data.frame(
-        Chromosome   = chrom_name,
-        Window_Start = ws,
-        Window_End   = we,
-        Window_Mid   = (ws + we) / 2,
-        Mean_R2      = mean(window_pairs$PHASED_R2,  na.rm = TRUE),
-        Mean_Dprime  = mean(window_pairs$ABS_DPRIME, na.rm = TRUE),
-        N_Pairs      = nrow(window_pairs)))
-    }
-  }
-  return(results)
-}
+# Genome-wide averages (excluding chromosome 1 for comparison)
+genome_avg_r2     <- mean(intra_data$PHASED_R2[intra_data$CHROM_A != 1],
+                          na.rm = TRUE)
+genome_avg_dprime <- mean(intra_data$ABS_DPRIME[intra_data$CHROM_A != 1],
+                          na.rm = TRUE)
 
-all_window_results <- data.frame()
-chromosomes        <- unique(ld_data$CHROM_A)
-for (chr in chromosomes) {
-  chr_data    <- ld_data[ld_data$CHROM_A == chr, ]
-  chr_results <- calculate_window_ld(chr_data, chr, window_size)
-  all_window_results <- rbind(all_window_results, chr_results)
-}
+# Chromosome 1 in 1 Mb windows
+lg1_windows <- lg1_data %>%
+  mutate(
+    window_start = floor(pmin(POS_A, POS_B) / 1000000) * 1000000,
+    window_end   = window_start + 1000000
+  ) %>%
+  group_by(window_start, window_end) %>%
+  summarise(
+    n_pairs     = n(),
+    mean_r2     = mean(PHASED_R2, na.rm = TRUE),
+    mean_dprime = mean(ABS_DPRIME, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  filter(n_pairs >= 10) %>%
+  arrange(window_start)
 
-chr1_name        <- sort(unique(ld_data$CHROM_A))[1]
-non_chr1_windows <- all_window_results[
-  all_window_results$Chromosome != chr1_name, ]
-threshold_r2     <- mean(non_chr1_windows$Mean_R2,     na.rm = TRUE) +
-                    2 * sd(non_chr1_windows$Mean_R2,   na.rm = TRUE)
-threshold_dprime <- mean(non_chr1_windows$Mean_Dprime, na.rm = TRUE) +
-                    2 * sd(non_chr1_windows$Mean_Dprime, na.rm = TRUE)
+# Thresholds: genome-wide mean + 2 SD (all other chromosomes)
+threshold_r2     <- genome_avg_r2 +
+  2 * sd(intra_data$PHASED_R2[intra_data$CHROM_A != 1], na.rm = TRUE)
+threshold_dprime <- genome_avg_dprime +
+  2 * sd(intra_data$ABS_DPRIME[intra_data$CHROM_A != 1], na.rm = TRUE)
 
+lg1_windows$elevated <- lg1_windows$mean_r2     > threshold_r2 |
+                        lg1_windows$mean_dprime > threshold_dprime
+elevated_windows     <- lg1_windows[lg1_windows$elevated, ]
+
+cat("=== CHROMOSOME 1 ELEVATED LD REGION ===\n")
+cat("Genome-wide average r² (excluding Chr 1):", round(genome_avg_r2, 4), "\n")
+cat("Genome-wide average D' (excluding Chr 1):", round(genome_avg_dprime, 4), "\n")
 cat("r² threshold (mean + 2SD):", round(threshold_r2, 4), "\n")
 cat("D' threshold (mean + 2SD):", round(threshold_dprime, 4), "\n")
 
-chr1_windows          <- all_window_results[
-  all_window_results$Chromosome == chr1_name, ]
-chr1_windows$Elevated <- chr1_windows$Mean_R2     > threshold_r2 |
-                         chr1_windows$Mean_Dprime > threshold_dprime
-elevated_windows      <- chr1_windows[chr1_windows$Elevated, ]
-
-cat("Chr 1 total windows:", nrow(chr1_windows), "\n")
-cat("Chr 1 elevated windows:", nrow(elevated_windows), "\n")
-
 if (nrow(elevated_windows) > 0) {
-  region_start   <- min(elevated_windows$Window_Start)
-  region_end     <- max(elevated_windows$Window_End)
-  chr1_data      <- ld_data[ld_data$CHROM_A == chr1_name, ]
-  elevated_pairs <- chr1_data[
-    chr1_data$POS_A >= region_start & chr1_data$POS_A < region_end &
-    chr1_data$POS_B >= region_start & chr1_data$POS_B < region_end, ]
-  non_chr1_pairs <- ld_data[ld_data$CHROM_A != chr1_name, ]
-  gw_mean_r2     <- mean(non_chr1_pairs$PHASED_R2,  na.rm = TRUE)
-  gw_mean_dprime <- mean(non_chr1_pairs$ABS_DPRIME, na.rm = TRUE)
-  cat("Elevated region:", region_start/1e6, "to", region_end/1e6, "Mb\n")
-  cat("Region size:", (region_end - region_start)/1e6, "Mb\n")
-  cat("SNP pairs in region:", nrow(elevated_pairs), "\n")
-  cat("r² fold-change:",
-      round(mean(elevated_pairs$PHASED_R2,  na.rm=TRUE)/gw_mean_r2, 2), "\n")
-  cat("D' fold-change:",
-      round(mean(elevated_pairs$ABS_DPRIME, na.rm=TRUE)/gw_mean_dprime, 2),
-      "\n")
+  region_start <- min(elevated_windows$window_start)
+  region_end   <- max(elevated_windows$window_end)
+
+  lg1_elevated_data <- lg1_data %>%
+    filter(pmin(POS_A, POS_B) >= region_start &
+           pmax(POS_A, POS_B) <= region_end)
+
+  lg1_elevated_r2     <- mean(lg1_elevated_data$PHASED_R2,  na.rm = TRUE)
+  lg1_elevated_dprime <- mean(lg1_elevated_data$ABS_DPRIME, na.rm = TRUE)
+
+  cat("Elevated region:", region_start / 1e6, "to", region_end / 1e6, "Mb\n")
+  cat("SNP pairs in region:", nrow(lg1_elevated_data), "\n")
+  cat("Region mean r²:", round(lg1_elevated_r2, 4),
+      "| fold change:", round(lg1_elevated_r2 / genome_avg_r2, 2), "\n")
+  cat("Region mean D':", round(lg1_elevated_dprime, 4),
+      "| fold change:", round(lg1_elevated_dprime / genome_avg_dprime, 2), "\n")
+} else {
+  cat("No elevated LD region detected on chromosome 1\n")
 }
 
-p_chr1 <- ggplot(chr1_windows, aes(x = Window_Mid / 1e6)) +
+lg1_windows$window_mid <- (lg1_windows$window_start + lg1_windows$window_end) / 2
+
+p_chr1 <- ggplot(lg1_windows, aes(x = window_mid / 1e6)) +
   {if (nrow(elevated_windows) > 0)
     annotate("rect",
-             xmin = region_start/1e6, xmax = region_end/1e6,
+             xmin = region_start / 1e6, xmax = region_end / 1e6,
              ymin = -Inf, ymax = Inf, alpha = 0.15, fill = "gray30")} +
-  geom_line(aes(y = Mean_R2,     color = "r²"), linewidth = 0.8) +
-  geom_line(aes(y = Mean_Dprime, color = "D'"), linewidth = 0.8) +
-  geom_point(aes(y = Mean_R2,    color = "r²"), size = 1.5) +
-  geom_point(aes(y = Mean_Dprime, color = "D'"), size = 1.5) +
+  geom_line(aes(y = mean_r2,      color = "r²"), linewidth = 0.8) +
+  geom_line(aes(y = mean_dprime,  color = "D'"), linewidth = 0.8) +
+  geom_point(aes(y = mean_r2,     color = "r²"), size = 1.5) +
+  geom_point(aes(y = mean_dprime, color = "D'"), size = 1.5) +
   geom_hline(yintercept = threshold_r2,     color = "#0072B2",
              linetype = "dashed", linewidth = 0.7) +
   geom_hline(yintercept = threshold_dprime, color = "#D55E00",
@@ -1307,15 +1305,13 @@ p_chr1 <- ggplot(chr1_windows, aes(x = Window_Mid / 1e6)) +
                      name = "LD Metric") +
   scale_x_continuous(name = "Chromosomal Position (Mb)") +
   scale_y_continuous(name = "Mean Linkage Disequilibrium",
-                     limits = c(0,1), breaks = seq(0,1,0.2)) +
-  labs(title    = "Chromosome 1 Sliding Window LD Analysis (1 Mb windows)",
+                     limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
+  labs(title    = "Chromosome 1 Window LD Analysis (1 Mb windows)",
        subtitle = "Dashed lines: genome-wide threshold (mean + 2SD, excl. Chr 1)") +
   theme_classic(base_size = 12) +
-  theme(plot.title       = element_text(hjust = 0.5, face = "bold"),
-        plot.subtitle    = element_text(hjust = 0.5, color = "gray40"),
-        legend.position  = "bottom",
-        panel.border     = element_rect(color = "black", fill = NA),
-        panel.grid.major = element_line(color = "gray90", linewidth = 0.5))
+  theme(plot.title      = element_text(hjust = 0.5, face = "bold"),
+        plot.subtitle   = element_text(hjust = 0.5),
+        legend.position = "bottom")
 
 print(p_chr1)
 
@@ -1324,9 +1320,7 @@ ggsave("output/Chr1_elevated_LD_windows.png", p_chr1,
 ggsave("output/Chr1_elevated_LD_windows.pdf", p_chr1,
        width = 10, height = 6, device = cairo_pdf, bg = "white")
 
-write.csv(all_window_results, "output/All_chromosome_window_LD.csv",
-          row.names = FALSE)
-write.csv(chr1_windows, "output/Chr1_window_LD.csv", row.names = FALSE)
+write.csv(lg1_windows, "output/Chr1_window_LD.csv", row.names = FALSE)
 
 cat("Chr 1 LD analysis saved to output/\n")
 ```
@@ -1499,5 +1493,4 @@ All output files are written to the `output/` directory:
 | `Ne_variance_results.csv` | Ne variance method summary | Results text |
 | `Ne_variance_bootstrap_raw.csv` | Ne bootstrap replicates | — |
 | `populations_neestimator.gen` | GenePop file for NeEstimator | Methods |
-| `All_chromosome_window_LD.csv` | Sliding window LD all chromosomes | — |
-| `Chr1_window_LD.csv` | Sliding window LD Chr 1 | — |
+| `Chr1_window_LD.csv` | 1 Mb window LD on Chr 1 | Results text |
