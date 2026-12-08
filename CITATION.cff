@@ -31,7 +31,6 @@ repository-code: "https://github.com/CreskoLab/bay_pipefish_popgen_paper"
 license: MIT
 version: "1.0.0"
 date-released: "2026-01-01"
-doi: "10.5281/zenodo.XXXXXXX"
 keywords:
   - population genomics
   - RAD-seq
@@ -59,4 +58,3 @@ preferred-citation:
       given-names: William A.
   journal: "Ichthyology & Herpetology"
   year: 2027
-  doi: "XXXXXXX"

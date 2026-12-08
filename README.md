@@ -1,7 +1,5 @@
 # Bay Pipefish Population Genomics — Coos Bay, Oregon
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg)](https://doi.org/10.5281/zenodo.XXXXXXX)
-
 Reproducible analysis pipeline for:
 
 **Currey MC, Woods MA, Goyal V, Bassham S, Healey HM, and Cresko WA. Genome-wide Analysis Reveals High Genomic Diversity and Panmixia in Bay Pipefish (*Syngnathus leptorhynchus*) from Coos Bay, Oregon. *Ichthyology & Herpetology*.**
