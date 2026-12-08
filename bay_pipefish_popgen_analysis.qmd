@@ -1145,6 +1145,65 @@ ggsave("output/Supp_Fig_05_LD_Decay.pdf", combined_ld_decay,
 cat("Supplementary Figure 5 saved to output/\n")
 ```
 
+## LD Decay to Background Levels
+
+Background LD is the mean r² and D' of intra-chromosomal SNP pairs
+separated by more than 1 Mb. Decay to background is the first 2 kb
+distance bin (up to 200 kb, bins with at least 10 SNP pairs) whose mean
+LD falls within 10% of the background level. The manuscript reports
+10.9 kb for r² and 7.0 kb for D'.
+
+```{r ld-decay-background}
+# Background = average long-range LD (> 1 Mb)
+background_r2 <- intra_data %>%
+  filter(Distance > 1000000) %>%
+  summarise(bg_r2 = mean(PHASED_R2, na.rm = TRUE)) %>%
+  pull(bg_r2)
+
+background_dprime <- intra_data %>%
+  filter(Distance > 1000000) %>%
+  summarise(bg_dprime = mean(ABS_DPRIME, na.rm = TRUE)) %>%
+  pull(bg_dprime)
+
+# Fine-scale 2 kb bins up to 200 kb
+fine_scale_decay <- intra_data %>%
+  filter(Distance <= 200000) %>%
+  mutate(Distance_Bin_2kb = floor(Distance / 2000) * 2000) %>%
+  group_by(Distance_Bin_2kb) %>%
+  summarise(
+    mean_distance_kb = mean(Distance, na.rm = TRUE) / 1000,
+    mean_r2          = mean(PHASED_R2, na.rm = TRUE),
+    mean_dprime      = mean(ABS_DPRIME, na.rm = TRUE),
+    n_pairs          = n(),
+    .groups = "drop"
+  ) %>%
+  filter(n_pairs >= 10) %>%
+  arrange(mean_distance_kb)
+
+# First bin within 10% of background
+r2_background_distance <- fine_scale_decay %>%
+  filter(mean_r2 <= background_r2 * 1.1) %>%
+  slice_head(n = 1) %>%
+  pull(mean_distance_kb)
+
+dprime_background_distance <- fine_scale_decay %>%
+  filter(mean_dprime <= background_dprime * 1.1) %>%
+  slice_head(n = 1) %>%
+  pull(mean_distance_kb)
+
+if (length(r2_background_distance) == 0)     r2_background_distance     <- NA
+if (length(dprime_background_distance) == 0) dprime_background_distance <- NA
+
+cat("=== LD DECAY TO BACKGROUND ===\n")
+cat("Background r² (> 1 Mb average):", round(background_r2, 4), "\n")
+cat("Background D' (> 1 Mb average):", round(background_dprime, 4), "\n")
+cat("r² reaches background by:", round(r2_background_distance, 1), "kb\n")
+cat("D' reaches background by:", round(dprime_background_distance, 1), "kb\n")
+
+write.csv(fine_scale_decay, "output/LD_background_decay.csv",
+          row.names = FALSE)
+```
+
 ------------------------------------------------------------------------
 
 # Section 9: Chromosome 1 Elevated LD Region Analysis
@@ -1431,6 +1490,7 @@ All output files are written to the `output/` directory:
 | `Supp_Fig_03_Bootstrap_FST.png/.pdf` | Bootstrap FST | Supp. Figure 3 |
 | `Supp_Fig_04_Kinship_Heatmap.png/.pdf` | Kinship heatmap | Supp. Figure 4 |
 | `Supp_Fig_05_LD_Decay.png/.pdf` | LD decay analysis | Supp. Figure 5 |
+| `LD_background_decay.csv` | LD by 2 kb distance bin (decay to background) | Results text |
 | `Chr1_elevated_LD_windows.png/.pdf` | Chr 1 elevated LD | Results text |
 | `kinship_mom_results.csv` | MoM pairwise kinship | — |
 | `kinship_king.csv` | KING pairwise kinship | — |
